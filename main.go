@@ -2,6 +2,9 @@ package main
 
 import (
 	"fmt"
+	"math/rand"
+	"sync"
+	"time"
 )
 
 const (
@@ -9,32 +12,147 @@ const (
 	CHUNKS = 8
 )
 
-// generateRandomElements generates random elements.
+// generateRandomElements генерирует слайс случайных положительных целых чисел
 func generateRandomElements(size int) []int {
-	// ваш код здесь
+	// Обработка крайнего случая
+	if size <= 0 {
+		return []int{}
+	}
+
+	// Инициализация генератора случайных чисел с уникальным сидом
+	randSource := rand.NewSource(time.Now().UnixNano())
+	random := rand.New(randSource)
+
+	// Создание слайса заданного размера
+	data := make([]int, size)
+
+	// Заполнение слайса случайными числами
+	for i := 0; i < size; i++ {
+		// Генерируем числа от 0 до максимального значения int (исключительно)
+		// Это гарантирует положительные числа
+		data[i] = random.Int()
+	}
+
+	return data
 }
 
-// maximum returns the maximum number of elements.
+// maximum находит максимальное значение в слайсе (однопоточная версия)
 func maximum(data []int) int {
-	// ваш код здесь
+	// Обработка крайних случаев
+	if len(data) == 0 {
+		return 0
+	}
+	if len(data) == 1 {
+		return data[0]
+	}
+
+	// Инициализируем максимум первым элементом
+	maxVal := data[0]
+
+	// Проходим по всем элементам слайса
+	for i := 1; i < len(data); i++ {
+		if data[i] > maxVal {
+			maxVal = data[i]
+		}
+	}
+
+	return maxVal
 }
 
-// maxChunks returns the maximum number of elements in a chunks.
+// maxChunks находит максимальное значение с использованием многопоточности
 func maxChunks(data []int) int {
-	// ваш код здесь
+	// Обработка крайних случаев
+	if len(data) == 0 {
+		return 0
+	}
+	if len(data) == 1 {
+		return data[0]
+	}
+
+	// Определяем размер каждой части
+	chunkSize := len(data) / CHUNKS
+	// Создаем слайс для хранения максимумов каждой части
+	maxValues := make([]int, CHUNKS)
+
+	// Используем WaitGroup для ожидания завершения всех горутин
+	var wg sync.WaitGroup
+	wg.Add(CHUNKS)
+
+	// Запускаем горутины для обработки каждой части
+	for i := 0; i < CHUNKS; i++ {
+		// Вычисляем границы текущей части
+		start := i * chunkSize
+		end := start + chunkSize
+
+		// Для последней части берем все оставшиеся элементы
+		// (на случай, если размер не делится нацело на CHUNKS)
+		if i == CHUNKS-1 {
+			end = len(data)
+		}
+
+		// Запускаем горутину для обработки текущей части
+		go func(chunkIndex int, chunkData []int) {
+			defer wg.Done()
+
+			// Находим максимум в текущей части
+			chunkMax := chunkData[0]
+			for j := 1; j < len(chunkData); j++ {
+				if chunkData[j] > chunkMax {
+					chunkMax = chunkData[j]
+				}
+			}
+
+			// Сохраняем результат
+			maxValues[chunkIndex] = chunkMax
+		}(i, data[start:end])
+	}
+
+	// Ждем завершения всех горутин
+	wg.Wait()
+
+	// Находим максимальное значение среди всех частей
+	finalMax := maxValues[0]
+	for i := 1; i < len(maxValues); i++ {
+		if maxValues[i] > finalMax {
+			finalMax = maxValues[i]
+		}
+	}
+
+	return finalMax
 }
 
 func main() {
-	fmt.Printf("Генерируем %d целых чисел", SIZE)
-	// ваш код здесь
+	// Генерация данных
+	fmt.Printf("Генерируем %d целых чисел...\n", SIZE)
+	startGen := time.Now()
+	data := generateRandomElements(SIZE)
+	elapsedGen := time.Since(startGen)
+	fmt.Printf("Генерация завершена за %v\n\n", elapsedGen)
 
-	fmt.Println("Ищем максимальное значение в один поток")
-	// ваш код здесь
+	// Однопоточный поиск
+	fmt.Println("Ищем максимальное значение в один поток...")
+	startSingle := time.Now()
+	maxSingle := maximum(data)
+	elapsedSingle := time.Since(startSingle)
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\n", maxSingle)
+	fmt.Printf("Время поиска: %d микросекунд\n\n", elapsedSingle.Microseconds())
 
-	fmt.Printf("Ищем максимальное значение в %d потоков", CHUNKS)
-	// ваш код здесь
+	// Многопоточный поиск
+	fmt.Printf("Ищем максимальное значение в %d потоков...\n", CHUNKS)
+	startMulti := time.Now()
+	maxMulti := maxChunks(data)
+	elapsedMulti := time.Since(startMulti)
 
-	fmt.Printf("Максимальное значение элемента: %d\nВремя поиска: %d ms\n", max, elapsed)
+	fmt.Printf("Максимальное значение элемента: %d\n", maxMulti)
+	fmt.Printf("Время поиска: %d микросекунд\n\n", elapsedMulti.Microseconds())
+
+	// Сравнение результатов и производительности
+	fmt.Println("Сравнение результатов:")
+	fmt.Printf("Однопоточный результат: %d\n", maxSingle)
+	fmt.Printf("Многопоточный результат: %d\n", maxMulti)
+	fmt.Printf("Результаты совпадают: %v\n", maxSingle == maxMulti)
+
+	speedup := float64(elapsedSingle.Microseconds()) / float64(elapsedMulti.Microseconds())
+	fmt.Printf("Ускорение: %.2f раз\n", speedup)
 }
