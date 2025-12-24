@@ -28,9 +28,8 @@ func generateRandomElements(size int) []int {
 
 	// Заполнение слайса случайными числами
 	for i := 0; i < size; i++ {
-		// Генерируем числа от 0 до максимального значения int (исключительно)
-		// Это гарантирует положительные числа
-		data[i] = random.Int()
+		// Генерируем положительные числа (используем Intn для ограничения диапазона)
+		data[i] = random.Intn(1_000_000_000)
 	}
 
 	return data
@@ -69,24 +68,46 @@ func maxChunks(data []int) int {
 		return data[0]
 	}
 
+	// Если элементов меньше, чем частей, используем однопоточный вариант
+	if len(data) <= CHUNKS {
+		return maximum(data)
+	}
+
 	// Определяем размер каждой части
 	chunkSize := len(data) / CHUNKS
+	if chunkSize == 0 {
+		chunkSize = 1
+	}
+
+	// Определяем фактическое количество частей (может быть меньше CHUNKS)
+	actualChunks := CHUNKS
+	if len(data)/chunkSize < CHUNKS {
+		actualChunks = len(data) / chunkSize
+		if len(data)%chunkSize != 0 {
+			actualChunks++
+		}
+	}
+
 	// Создаем слайс для хранения максимумов каждой части
-	maxValues := make([]int, CHUNKS)
+	maxValues := make([]int, actualChunks)
 
 	// Используем WaitGroup для ожидания завершения всех горутин
 	var wg sync.WaitGroup
-	wg.Add(CHUNKS)
+	wg.Add(actualChunks)
 
 	// Запускаем горутины для обработки каждой части
-	for i := 0; i < CHUNKS; i++ {
+	for i := 0; i < actualChunks; i++ {
 		// Вычисляем границы текущей части
 		start := i * chunkSize
 		end := start + chunkSize
 
 		// Для последней части берем все оставшиеся элементы
-		// (на случай, если размер не делится нацело на CHUNKS)
-		if i == CHUNKS-1 {
+		if i == actualChunks-1 {
+			end = len(data)
+		}
+
+		// Убеждаемся, что end не выходит за пределы слайса
+		if end > len(data) {
 			end = len(data)
 		}
 
@@ -153,6 +174,10 @@ func main() {
 	fmt.Printf("Многопоточный результат: %d\n", maxMulti)
 	fmt.Printf("Результаты совпадают: %v\n", maxSingle == maxMulti)
 
-	speedup := float64(elapsedSingle.Microseconds()) / float64(elapsedMulti.Microseconds())
-	fmt.Printf("Ускорение: %.2f раз\n", speedup)
+	if elapsedMulti.Microseconds() > 0 {
+		speedup := float64(elapsedSingle.Microseconds()) / float64(elapsedMulti.Microseconds())
+		fmt.Printf("Ускорение: %.2f раз\n", speedup)
+	} else {
+		fmt.Println("Время выполнения слишком мало для вычисления ускорения")
+	}
 }

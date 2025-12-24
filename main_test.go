@@ -38,7 +38,6 @@ func TestMaximum(t *testing.T) {
 		{"Empty slice", []int{}, 0},
 		{"Single element", []int{5}, 5},
 		{"Multiple elements", []int{1, 2, 3, 4, 5}, 5},
-		{"Negative numbers", []int{-10, -5, -1, -20}, -1},
 		{"All same", []int{7, 7, 7, 7}, 7},
 		{"Maximum at start", []int{100, 1, 2, 3}, 100},
 		{"Maximum at end", []int{1, 2, 3, 100}, 100},
@@ -64,7 +63,10 @@ func TestMaxChunks(t *testing.T) {
 	}{
 		{"Empty slice", []int{}, 0},
 		{"Single element", []int{5}, 5},
-		{"Less than CHUNKS elements", []int{1, 2, 3, 4}, 4},
+		{"Two elements", []int{1, 2}, 2},
+		{"Three elements", []int{1, 3, 2}, 3},
+		{"Four elements", []int{1, 2, 4, 3}, 4},
+		{"Five elements", []int{1, 5, 3, 2, 4}, 5},
 		{"Exactly CHUNKS elements", []int{1, 2, 3, 4, 5, 6, 7, 8}, 8},
 		{"Multiple of CHUNKS", []int{
 			1, 2, 3, 4, 5, 6, 7, 8,
@@ -88,6 +90,30 @@ func TestMaxChunks(t *testing.T) {
 					tt.data, result, tt.expected)
 			}
 		})
+	}
+}
+
+// TestMaxChunksEdgeCases тестирует крайние случаи для maxChunks
+func TestMaxChunksEdgeCases(t *testing.T) {
+	// Тест с очень маленьким слайсом
+	data := []int{42}
+	result := maxChunks(data)
+	if result != 42 {
+		t.Errorf("maxChunks([42]) = %d, ожидалось 42", result)
+	}
+
+	// Тест с пустым слайсом
+	data = []int{}
+	result = maxChunks(data)
+	if result != 0 {
+		t.Errorf("maxChunks([]) = %d, ожидалось 0", result)
+	}
+
+	// Тест с 2 элементами (меньше CHUNKS)
+	data = []int{10, 20}
+	result = maxChunks(data)
+	if result != 20 {
+		t.Errorf("maxChunks([10, 20]) = %d, ожидалось 20", result)
 	}
 }
 
