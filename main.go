@@ -115,31 +115,16 @@ func maxChunks(data []int) int {
 		go func(chunkIndex int, chunkData []int) {
 			defer wg.Done()
 
-			// Находим максимум в текущей части
-			chunkMax := chunkData[0]
-			for j := 1; j < len(chunkData); j++ {
-				if chunkData[j] > chunkMax {
-					chunkMax = chunkData[j]
-				}
-			}
-
-			// Сохраняем результат
-			maxValues[chunkIndex] = chunkMax
+			// Используем готовую функцию maximum для поиска максимума в части
+			maxValues[chunkIndex] = maximum(chunkData)
 		}(i, data[start:end])
 	}
 
 	// Ждем завершения всех горутин
 	wg.Wait()
 
-	// Находим максимальное значение среди всех частей
-	finalMax := maxValues[0]
-	for i := 1; i < len(maxValues); i++ {
-		if maxValues[i] > finalMax {
-			finalMax = maxValues[i]
-		}
-	}
-
-	return finalMax
+	// Используем готовую функцию maximum для поиска максимума среди всех частей
+	return maximum(maxValues)
 }
 
 func main() {
